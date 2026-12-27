@@ -330,7 +330,7 @@ const Widgets = (() => {
     let html = '<div class="cards-scroll">';
     for (const item of items) {
       const d = item.data;
-      const dest = isStadium ? (d.name || d.title || "") : (d.destination || d.title || "");
+      const dest = isStadium ? (d.stadium || d.name || d.title || "") : (d.destination || d.title || "");
       const flagSrc = d.country && typeof TravelMap !== "undefined" ? TravelMap.flagUrl(d.country) : "";
 
       html += `
