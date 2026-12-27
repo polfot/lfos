@@ -1,13 +1,13 @@
 /* --- Header / Today Banner (Apple-style) --- */
 .header {
-  padding: 60px 16px 16px;
+  padding: 72px 16px 16px;
 }
 
 .header-date {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.02em;
   margin-bottom: 2px;
 }

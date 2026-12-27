@@ -380,5 +380,20 @@ const TravelMap = (() => {
     return iso ? `https://flagcdn.com/w40/${iso.toLowerCase()}.png` : "";
   }
 
+  if (typeof mapkit !== "undefined" && mapkit.loadedLibraries && mapkit.loadedLibraries.length) {
+    setTimeout(initMapKit, 0);
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      if (typeof mapkit !== "undefined" && !_mapkitReady) {
+        const check = setInterval(() => {
+          if (mapkit.loadedLibraries && mapkit.loadedLibraries.length) {
+            clearInterval(check);
+            initMapKit();
+          }
+        }, 200);
+      }
+    });
+  }
+
   return { render, toggleFilter, initMapKit, _showFlagTip, flagUrl };
 })();

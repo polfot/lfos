@@ -35,12 +35,12 @@
 }
 
 .wctl-btn {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border: none;
   background: none;
   color: #007AFF;
-  font-size: 11px;
+  font-size: 14px;
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -53,8 +53,14 @@
   opacity: 0.5;
 }
 
+.wctl-btn[title="Add"],
+.wctl-btn[title="Hide"] {
+  font-weight: 700;
+  font-size: 16px;
+}
+
 .wctl-close {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .wctl-chevron {

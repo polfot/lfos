@@ -148,7 +148,16 @@ const Widgets = (() => {
       byCat[c] = (byCat[c] || 0) + (parseFloat(i.data.amount) || 0);
     });
 
-    if (!monthItems.length) return _emptyState("No expenses yet");
+    if (!monthItems.length) {
+      return _emptyState("No expenses this month") + `
+        <div style="padding:8px 0 0">
+          <div class="grouped-card" style="margin:0 0 2px">
+            <div class="list-item" style="justify-content:center">
+              <button class="section-action" onclick="Widgets.showAllExpenses('${cat.id}')" style="font-size:var(--font-sm)">View all expenses</button>
+            </div>
+          </div>
+        </div>`;
+    }
 
     const circumference = 2 * Math.PI * 38;
     let offset = 0;
@@ -485,6 +494,28 @@ const Widgets = (() => {
   }
 
   // ---- Actions ----
+  function _enrichSchema(cat) {
+    const schema = cat.schema || [];
+    const templates = Schema.getBuiltinTemplates();
+    const tmpl = templates.find(t => t.name === cat.name);
+    if (!tmpl) return schema;
+    return schema.map(f => {
+      if (f.type === "text" && !f.options) {
+        const tmplField = tmpl.schema.find(tf => tf.key === f.key);
+        if (tmplField && tmplField.type === "dropdown" && tmplField.options) {
+          return { ...f, type: "dropdown", options: tmplField.options };
+        }
+      }
+      if (f.type === "dropdown" && (!f.options || !f.options.length)) {
+        const tmplField = tmpl.schema.find(tf => tf.key === f.key);
+        if (tmplField && tmplField.options) {
+          return { ...f, options: tmplField.options };
+        }
+      }
+      return f;
+    });
+  }
+
   function addItem(categoryId) {
     const cat = State.getCategory(categoryId);
     if (!cat) {
@@ -497,7 +528,8 @@ const Widgets = (() => {
       return;
     }
 
-    const formHtml = Modal.buildForm(cat.schema || []);
+    const schema = _enrichSchema(cat);
+    const formHtml = Modal.buildForm(schema);
     Modal.open({
       title: `New: ${cat.name}`,
       body: formHtml,
@@ -534,7 +566,8 @@ const Widgets = (() => {
     const item = items.find(i => i.id === itemId);
     if (!item) { alert("Item not found."); return; }
 
-    const formHtml = Modal.buildForm(cat.schema, item.data);
+    const schema = _enrichSchema(cat);
+    const formHtml = Modal.buildForm(schema, item.data);
     Modal.open({
       title: `Edit ${cat.name}`,
       body: formHtml,
