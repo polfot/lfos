@@ -62,18 +62,20 @@ const TravelMap = (() => {
       if (_activeFilters[s] === undefined) _activeFilters[s] = true;
     });
 
+    const mapElId = `map-canvas-${containerId}`;
+    const statsElId = `map-stats-${containerId}`;
     container.innerHTML = `
-      <div id="travel-map" style="width:100%;height:400px;border-radius:var(--radius-md);overflow:hidden"></div>
-      <div class="map-stats" id="map-stats"></div>
+      <div id="${mapElId}" style="width:100%;height:400px;border-radius:var(--radius-md);overflow:hidden"></div>
+      <div class="map-stats" id="${statsElId}"></div>
     `;
 
     _currentCategory = category;
     _currentStatuses = statuses;
-    setTimeout(() => _initMap(items), 100);
+    setTimeout(() => _initMap(mapElId, statsElId, items), 100);
   }
 
-  function _initMap(items) {
-    const mapEl = document.getElementById("travel-map");
+  function _initMap(mapElId, statsElId, items) {
+    const mapEl = document.getElementById(mapElId);
     if (!mapEl) return;
 
     if (_map) {
@@ -81,7 +83,7 @@ const TravelMap = (() => {
       _map = null;
     }
 
-    _map = new mapkit.Map("travel-map", {
+    _map = new mapkit.Map(mapElId, {
       center: new mapkit.Coordinate(35, 25),
       cameraDistance: 15000000,
       mapType: mapkit.Map.MapTypes.MutedStandard,
@@ -95,7 +97,7 @@ const TravelMap = (() => {
 
     _loadCountries(items);
     _addAnnotations(items);
-    _renderStats(items);
+    _renderStats(statsElId, items);
   }
 
   async function _loadCountries(items) {
@@ -290,8 +292,8 @@ const TravelMap = (() => {
     "Papua New Guinea":"PG","Timor-Leste":"TL","Cabo Verde":"CV",
   };
 
-  function _renderStats(items) {
-    const statsEl = document.getElementById("map-stats");
+  function _renderStats(statsElId, items) {
+    const statsEl = document.getElementById(statsElId);
     if (!statsEl) return;
 
     const visitedCountries = [...new Set(
