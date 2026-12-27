@@ -20,12 +20,13 @@
       rel="stylesheet"
     />
 
-    <!-- Leaflet Map -->
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Apple MapKit JS -->
+    <script src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js"
+      crossorigin async
+      data-callback="TravelMap.initMapKit"
+      data-libraries="map,annotations,overlays"
+      data-token="eyJhbGciOiJFUzI1NiIsImtpZCI6IjJMNU00SFg2NjUiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJYQTM1NDlXNFRZIiwiaWF0IjoxNzk4MzE5ODQ0LCJleHAiOjE4Mjk4NTU4NDR9.gn3xIzW0mrSjNe2nc3jqFp-wKthZre8rJoFLql8doGDSCsLJVaqBakxxaU_qcfE__P0_7tznZWy2STgD30yOfA"
+    ></script>
 
     <!-- Supabase JS Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -71,6 +72,7 @@
     <script src="js/today.js"></script>
     <script src="js/widgets.js"></script>
     <script src="js/map.js"></script>
+    <script src="js/demo.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

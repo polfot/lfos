@@ -256,13 +256,13 @@ const Schema = (() => {
       view_type: document.getElementById("cat-view").value,
     };
 
+    Modal.setLoading(true);
     try {
       if (_editingCategory) {
         await DB.updateCategory(_editingCategory.id, categoryData);
       } else {
         categoryData.sort_order = State.get("categories").length;
         const newCat = await DB.createCategory(categoryData);
-        // Initialize items state for the new category
         if (newCat && newCat.id) {
           const allItems = State.get("items");
           allItems[newCat.id] = [];
@@ -271,9 +271,9 @@ const Schema = (() => {
       }
       Modal.close();
       await App.loadCategories();
-      // Full re-render so all pages update
       App.render();
     } catch (err) {
+      Modal.setLoading(false);
       console.error("Save category error:", err);
       alert("Save error: " + err.message);
     }
@@ -286,15 +286,17 @@ const Schema = (() => {
       message: `Are you sure you want to delete "${_editingCategory.name}" and ALL its data;`,
       confirmText: "Delete",
       onConfirm: async () => {
+        Modal.setLoading(true);
         try {
           await DB.deleteCategory(_editingCategory.id);
-          // Remove from items state too
           const allItems = State.get("items");
           delete allItems[_editingCategory.id];
           State.set("items", allItems);
+          Modal.close();
           await App.loadCategories();
           App.render();
         } catch (err) {
+          Modal.setLoading(false);
           console.error("Delete error:", err);
           alert("Delete error: " + err.message);
         }
@@ -558,7 +560,123 @@ const Schema = (() => {
         view_type: "cards",
         schema: [
           { key: "destination", label: "Destination", type: "text" },
-          { key: "country", label: "Country", type: "text" },
+          {
+            key: "country",
+            label: "Country",
+            type: "dropdown",
+            options: [
+              "Albania",
+              "Argentina",
+              "Armenia",
+              "Australia",
+              "Austria",
+              "Azerbaijan",
+              "Belgium",
+              "Bolivia",
+              "Bosnia and Herzegovina",
+              "Brazil",
+              "Bulgaria",
+              "Cambodia",
+              "Canada",
+              "Chile",
+              "China",
+              "Colombia",
+              "Costa Rica",
+              "Croatia",
+              "Cuba",
+              "Cyprus",
+              "Czech Republic",
+              "Denmark",
+              "Dominican Republic",
+              "Ecuador",
+              "Egypt",
+              "Estonia",
+              "Ethiopia",
+              "Finland",
+              "France",
+              "Georgia",
+              "Germany",
+              "Ghana",
+              "Greece",
+              "Guatemala",
+              "Hungary",
+              "Iceland",
+              "India",
+              "Indonesia",
+              "Iran",
+              "Iraq",
+              "Ireland",
+              "Israel",
+              "Italy",
+              "Jamaica",
+              "Japan",
+              "Jordan",
+              "Kazakhstan",
+              "Kenya",
+              "Kosovo",
+              "Kuwait",
+              "Latvia",
+              "Lebanon",
+              "Lithuania",
+              "Luxembourg",
+              "Malaysia",
+              "Malta",
+              "Mexico",
+              "Moldova",
+              "Monaco",
+              "Mongolia",
+              "Montenegro",
+              "Morocco",
+              "Mozambique",
+              "Namibia",
+              "Nepal",
+              "Netherlands",
+              "New Zealand",
+              "Nigeria",
+              "North Macedonia",
+              "Norway",
+              "Oman",
+              "Pakistan",
+              "Panama",
+              "Paraguay",
+              "Peru",
+              "Philippines",
+              "Poland",
+              "Portugal",
+              "Qatar",
+              "Romania",
+              "Russia",
+              "Saudi Arabia",
+              "Senegal",
+              "Serbia",
+              "Singapore",
+              "Slovakia",
+              "Slovenia",
+              "South Africa",
+              "South Korea",
+              "Spain",
+              "Sri Lanka",
+              "Sweden",
+              "Switzerland",
+              "Taiwan",
+              "Tanzania",
+              "Thailand",
+              "Trinidad and Tobago",
+              "Tunisia",
+              "Turkey",
+              "Uganda",
+              "Ukraine",
+              "United Arab Emirates",
+              "United Kingdom",
+              "United States of America",
+              "Uruguay",
+              "Uzbekistan",
+              "Venezuela",
+              "Vietnam",
+              "Zambia",
+              "Zimbabwe",
+            ],
+          },
           { key: "photo", label: "Photo", type: "image" },
           {
             key: "status",

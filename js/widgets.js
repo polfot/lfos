@@ -1,5 +1,5 @@
 /* ============================================
-   Life OS — Widget Renderer
+   Life OS — Widget Renderer (Apple-style)
    ============================================ */
 
 const Widgets = (() => {
@@ -12,32 +12,30 @@ const Widgets = (() => {
     Other: "#E5DECF",
   };
 
-  const GREEK_DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
-  // ---- Main render function ----
   function renderWidget(category, items) {
     const cat = category;
     const widgetId = `widget-${cat.id}`;
-
     const collapsed = _getCollapsedState()[cat.id] ? " collapsed" : "";
 
     const html = `
       <div class="widget${collapsed}" id="${widgetId}" data-cat-id="${cat.id}" draggable="true">
-        <div class="widget-header" ondblclick="Schema.openCategoryEditor(State.getCategory('${cat.id}'))">
-          <div class="widget-header-left">
-            <span class="widget-title">${cat.name}</span>
-            <span class="widget-badge">${items.length}</span>
+        <div class="section-header" onclick="Widgets.toggleCollapse('${widgetId}')" ondblclick="Schema.openCategoryEditor(State.getCategory('${cat.id}'))">
+          <div>
+            <span class="section-title">${cat.name}</span>
+            <span class="section-badge">${items.length}</span>
           </div>
-          <div class="widget-actions">
-            <button class="btn-icon" onclick="Widgets.moveWidget('${cat.id}',-1)" title="Move up">↑</button>
-            <button class="btn-icon" onclick="Widgets.moveWidget('${cat.id}',1)" title="Move down">↓</button>
-            <button class="btn-icon" onclick="Widgets.toggleCollapse('${widgetId}')" title="Collapse">▾</button>
-            <button class="btn-icon" onclick="Widgets.hideWidget('${cat.id}')" title="Hide">✕</button>
+          <div class="widget-controls">
+            <button class="wctl-btn" onclick="event.stopPropagation();Widgets.toggleCollapse('${widgetId}')" title="Minimize"><span class="wctl-chevron ${collapsed ? "collapsed" : ""}">\u276F</span></button>
+            <button class="wctl-btn" onclick="event.stopPropagation();Widgets.moveWidget('${cat.id}',-1)" title="Move up">\u25B2</button>
+            <button class="wctl-btn" onclick="event.stopPropagation();Widgets.moveWidget('${cat.id}',1)" title="Move down">\u25BC</button>
+            <button class="wctl-btn" onclick="event.stopPropagation();Widgets.addItem('${cat.id}')" title="Add">+</button>
+            <button class="wctl-btn" onclick="event.stopPropagation();Widgets.hideWidget('${cat.id}')" title="Hide">\u2715</button>
           </div>
         </div>
         <div class="widget-body">
           ${_renderCategoryBody(cat, items)}
-          <button class="add-item-btn" onclick="Widgets.addItem('${cat.id}')">+ Add New</button>
         </div>
       </div>
     `;
@@ -45,92 +43,62 @@ const Widgets = (() => {
   }
 
   function _renderCategoryBody(cat, items) {
-    // Special renderers for built-in categories
     switch (cat.name) {
-      case "Tasks":
-        return _renderTasks(cat, items);
-      case "Habits":
-        return _renderHabits(cat, items);
-      case "Expenses":
-        return _renderExpenses(cat, items);
-      case "Journal":
-        return _renderJournal(cat, items);
-      case "Subscriptions":
-        return _renderSubscriptions(cat, items);
-      case "Travel":
-        return _renderTravel(cat, items);
-      case "Stadiums":
-        return _renderTravel(cat, items);
-      default:
-        return _renderGeneric(cat, items);
+      case "Tasks": return _renderTasks(cat, items);
+      case "Habits": return _renderHabits(cat, items);
+      case "Expenses": return _renderExpenses(cat, items);
+      case "Journal": return _renderJournal(cat, items);
+      case "Subscriptions": return _renderSubscriptions(cat, items);
+      case "Travel": return _renderTravel(cat, items);
+      case "Stadiums": return _renderTravel(cat, items);
+      default: return _renderGeneric(cat, items);
     }
   }
 
-  // ---- Tasks ----
+  // ---- Tasks (Apple Reminders style) ----
   function _renderTasks(cat, items) {
-    const today = State.today();
     const active = items
-      .filter((i) => !i.data.done)
+      .filter(i => !i.data.done)
       .sort((a, b) => {
         const po = { High: 0, Medium: 1, Low: 2 };
         const pDiff = (po[a.data.priority] || 1) - (po[b.data.priority] || 1);
         if (pDiff !== 0) return pDiff;
-        return (a.data.deadline || "9999").localeCompare(
-          b.data.deadline || "9999",
-        );
+        return (a.data.deadline || "9999").localeCompare(b.data.deadline || "9999");
       });
-    const done = items.filter((i) => i.data.done);
-    const sorted = [
-      ...active.slice(0, 5),
-      ...(done.length ? [{ _separator: true, count: done.length }] : []),
-    ];
+    const done = items.filter(i => i.data.done);
 
-    if (!sorted.length) return _emptyState("No tasks yet");
+    if (!active.length && !done.length) return _emptyState("No tasks yet");
 
-    const doneCount = done.length;
-    const total = items.length;
-    const pct = total ? Math.round((doneCount / total) * 100) : 0;
+    let html = '<div class="grouped-card" style="margin:0 0 2px">';
 
-    let html = `
-      <div class="flex items-center gap-md" style="margin-bottom:var(--space-md)">
-        <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${pct}%"></div></div>
-        <span class="text-sm text-secondary">${doneCount}/${total}</span>
-      </div>
-    `;
-
-    for (const item of sorted) {
-      if (item._separator) {
-        html += `<div style="text-align:center;padding:var(--space-sm)"><button class="btn-ghost" style="font-size:var(--font-xs);color:var(--text-tertiary)" onclick="Widgets.showCompleted('${cat.id}')">${item.count} completed task${item.count > 1 ? "s" : ""} — tap to view</button></div>`;
-        continue;
-      }
+    for (const item of active.slice(0, 5)) {
       const d = item.data;
-      const prClass =
-        d.priority === "High"
-          ? "priority-high"
-          : d.priority === "Low"
-            ? "priority-low"
-            : "priority-medium";
       const deadlineTag = d.deadline ? _deadlineTag(d.deadline) : "";
-
       html += `
-        <div class="item-row ${d.done ? "done" : ""}">
-          <div class="checkbox ${prClass} ${d.done ? "checked" : ""}"
-               onclick="Widgets.toggleTaskDone('${cat.id}','${item.id}',${!d.done})">✓</div>
-          <div class="item-content" onclick="Widgets.editItem('${cat.id}','${item.id}')">
-            <div class="item-title" style="${d.done ? "text-decoration:line-through" : ""}">${_esc(d.title || "Untitled")}</div>
-            ${d.notes ? `<div class="item-subtitle">${_esc(d.notes).substring(0, 50)}</div>` : ""}
+        <div class="list-item" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="task-check ${d.done ? "done" : ""}" onclick="event.stopPropagation();Widgets.toggleTaskDone('${cat.id}','${item.id}',${!d.done})"></div>
+          <div class="list-content">
+            <div class="list-title">${_esc(d.title || "Untitled")}</div>
+            ${d.notes ? `<div class="list-subtitle">${_esc(d.notes).substring(0, 50)}</div>` : ""}
           </div>
           ${deadlineTag}
-          <div class="item-actions">
-            <button class="btn-icon" style="width:28px;height:28px;font-size:14px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
-          </div>
         </div>
       `;
     }
+
+    if (done.length) {
+      html += `
+        <div class="list-item" style="justify-content:center">
+          <button class="section-action" onclick="Widgets.showCompleted('${cat.id}')" style="font-size:var(--font-sm)">${done.length} completed — tap to view</button>
+        </div>
+      `;
+    }
+
+    html += "</div>";
     return html;
   }
 
-  // ---- Habits ----
+  // ---- Habits (compact dots) ----
   function _renderHabits(cat, items) {
     if (!items.length) return _emptyState("Add a habit to get started");
 
@@ -141,179 +109,146 @@ const Widgets = (() => {
       return d.toISOString().slice(0, 10);
     });
 
-    let html = "";
+    let html = '<div class="grouped-card" style="margin:0 0 2px">';
+
     for (const item of items) {
       const d = item.data;
       const logs = State.get("habitLogs")[item.id] || {};
-      const streak = _calcStreak(logs);
+      const isToday = logs[today]?.done;
 
       html += `
-        <div class="item-row" style="flex-direction:column;align-items:stretch;gap:var(--space-md)">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-sm">
-              <span style="font-weight:600">${_esc(d.name)}</span>
-              ${d.type === "quit" ? '<span class="deadline-tag soon" style="font-size:10px">QUIT</span>' : ""}
-            </div>
-            <div class="flex items-center gap-sm">
-              ${streak > 0 ? `<span class="streak-badge">🔥 ${streak}d</span>` : ""}
-              <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.editItem('${cat.id}','${item.id}')">✎</button>
-              <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
-            </div>
+        <div class="list-item" onclick="Widgets.toggleHabit('${item.id}','${today}','${cat.id}')">
+          <div class="list-content">
+            <div class="list-title" style="${isToday ? "" : "color:var(--text-primary)"}">${_esc(d.name)}</div>
           </div>
-          <div class="habit-grid">
-            ${last7
-              .map((day) => {
-                const isToday = day === today;
-                const done = logs[day]?.done;
-                const dayName = GREEK_DAYS[new Date(day).getDay()];
-                return `
-                <div class="habit-day">
-                  <span class="day-label">${dayName}</span>
-                  <div class="day-cell ${isToday ? "today" : ""} ${done ? "done" : ""}"
-                       onclick="${isToday ? `Widgets.toggleHabit('${item.id}','${day}','${cat.id}')` : ""}">✓</div>
-                </div>
-              `;
-              })
-              .join("")}
+          <div class="habit-dots">
+            ${last7.map(day => {
+              const done = logs[day]?.done;
+              return `<div class="habit-dot ${done ? "active" : ""}"></div>`;
+            }).join("")}
           </div>
         </div>
       `;
     }
+
+    html += "</div>";
     return html;
   }
 
-  function _calcStreak(logs) {
-    let streak = 0;
-    let d = new Date();
-    while (true) {
-      const key = d.toISOString().slice(0, 10);
-      if (logs[key]?.done) {
-        streak++;
-        d.setDate(d.getDate() - 1);
-      } else break;
-    }
-    return streak;
-  }
-
-  // ---- Expenses ----
+  // ---- Expenses (donut chart) ----
   function _renderExpenses(cat, items) {
     const today = State.today();
     const month = today.slice(0, 7);
-    const monthItems = items.filter(
-      (i) => (i.data.date || "").slice(0, 7) === month,
-    );
-    const total = monthItems.reduce(
-      (s, i) => s + (parseFloat(i.data.amount) || 0),
-      0,
-    );
+    const monthItems = items.filter(i => (i.data.date || "").slice(0, 7) === month);
+    const total = monthItems.reduce((s, i) => s + (parseFloat(i.data.amount) || 0), 0);
 
     const byCat = {};
-    monthItems.forEach((i) => {
-      const c = i.data.category || "Άλλο";
+    monthItems.forEach(i => {
+      const c = i.data.category || "Other";
       byCat[c] = (byCat[c] || 0) + (parseFloat(i.data.amount) || 0);
     });
 
-    const todayItems = items.filter((i) => i.data.date === today);
+    if (!monthItems.length) return _emptyState("No expenses yet");
+
+    const circumference = 2 * Math.PI * 38;
+    let offset = 0;
+    const segments = Object.entries(byCat).map(([c, v]) => {
+      const pct = total > 0 ? v / total : 0;
+      const dash = pct * circumference;
+      const seg = { color: EXPENSE_COLORS[c] || "#98989e", dash, offset: -offset, label: c, value: v };
+      offset += dash;
+      return seg;
+    });
 
     let html = `
-      <div class="expense-summary">
-        <div class="expense-label">Month Total</div>
-        <div class="expense-total">€${total.toFixed(2)}</div>
-        ${
-          Object.keys(byCat).length
-            ? `
-          <div class="expense-bar">
-            ${Object.entries(byCat)
-              .map(
-                ([c, v]) =>
-                  `<div class="expense-bar-segment" style="flex:${v};background:${EXPENSE_COLORS[c] || "#98989e"}"></div>`,
-              )
-              .join("")}
+      <div class="grouped-card" style="margin:0 0 2px">
+        <div class="expense-row">
+          <div class="donut-wrap">
+            <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg)">
+              <circle cx="50" cy="50" r="38" fill="none" stroke="var(--border-subtle)" stroke-width="7"/>
+              ${segments.map(s => `<circle cx="50" cy="50" r="38" fill="none" stroke="${s.color}" stroke-width="7" stroke-dasharray="${s.dash.toFixed(1)} ${(circumference - s.dash).toFixed(1)}" stroke-dashoffset="${s.offset.toFixed(1)}" stroke-linecap="round"/>`).join("")}
+            </svg>
+            <div class="donut-center">
+              <div class="donut-amount">&euro;${Math.round(total)}</div>
+              <div class="donut-label">Total</div>
+            </div>
           </div>
-          <div class="expense-legend">
-            ${Object.entries(byCat)
-              .map(
-                ([c, v]) =>
-                  `<span class="expense-legend-item"><span class="expense-legend-dot" style="background:${EXPENSE_COLORS[c] || "#98989e"}"></span>${c} €${v.toFixed(2)}</span>`,
-              )
-              .join("")}
+          <div class="legend">
+            ${segments.map(s => `
+              <div class="legend-row">
+                <div class="legend-dot" style="background:${s.color}"></div>
+                ${s.label}
+                <span class="legend-val">&euro;${s.value.toFixed(0)}</span>
+              </div>
+            `).join("")}
           </div>
-        `
-            : ""
-        }
+        </div>
       </div>
     `;
 
-    for (const item of todayItems) {
-      const d = item.data;
+    if (items.length) {
       html += `
-        <div class="item-row">
-          <span class="cat-dot" style="background:${EXPENSE_COLORS[d.category] || "#98989e"}"></span>
-          <div class="item-content" onclick="Widgets.editItem('${cat.id}','${item.id}')">
-            <div class="item-title">${_esc(d.description || d.category)}</div>
-          </div>
-          <span class="sub-price">€${parseFloat(d.amount || 0).toFixed(2)}</span>
-          <div class="item-actions">
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
+        <div style="padding:8px 0 0">
+          <div class="grouped-card" style="margin:0 0 2px">
+            <div class="list-item" style="justify-content:center">
+              <button class="section-action" onclick="Widgets.showAllExpenses('${cat.id}')" style="font-size:var(--font-sm)">View all expenses</button>
+            </div>
           </div>
         </div>
       `;
     }
 
-    if (!todayItems.length && !monthItems.length) {
-      html += _emptyState("No expenses yet");
-    }
-
-    if (items.length) {
-      html += `<div style="text-align:center;padding:var(--space-sm)"><button class="btn-ghost" style="font-size:var(--font-xs);color:var(--text-tertiary)" onclick="Widgets.showAllExpenses('${cat.id}')">View all expenses</button></div>`;
-    }
-
     return html;
   }
 
-  // ---- Journal ----
+  // ---- Journal (mood week) ----
   function _renderJournal(cat, items) {
-    const sorted = [...items].sort((a, b) =>
-      (b.data.date || "").localeCompare(a.data.date || ""),
-    );
+    const sorted = [...items].sort((a, b) => (b.data.date || "").localeCompare(a.data.date || ""));
     const recent = sorted.slice(0, 5);
 
     if (!recent.length) return _emptyState("Start your journal");
 
-    let html = "";
+    const today = State.today();
+    const last7 = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return d.toISOString().slice(0, 10);
+    });
+    const DAYS_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+    const moodMap = {};
+    items.forEach(i => { if (i.data.date && i.data.mood) moodMap[i.data.date] = i.data.mood; });
+    const moodEmoji = { bad: "\u{1F614}", ok: "\u{1F610}", good: "\u{1F604}" };
+
+    let html = `
+      <div class="grouped-card" style="margin:0 0 2px">
+        <div class="mood-week">
+          ${last7.map(day => {
+            const isToday = day === today;
+            const mood = moodMap[day];
+            const dayName = DAYS_SHORT[new Date(day).getDay()];
+            return `
+              <div class="mood-day ${isToday ? "today" : ""}">
+                <span class="emoji">${mood ? moodEmoji[mood] || "\u00B7" : "\u00B7"}</span>
+                ${dayName}
+              </div>
+            `;
+          }).join("")}
+        </div>
+    `;
+
     for (const item of recent) {
       const d = item.data;
-      const moodClass =
-        d.mood === "bad"
-          ? "mood-bad"
-          : d.mood === "ok"
-            ? "mood-ok"
-            : d.mood === "good"
-              ? "mood-good"
-              : "";
-      const moodEmoji =
-        d.mood === "bad"
-          ? "😔"
-          : d.mood === "ok"
-            ? "😐"
-            : d.mood === "good"
-              ? "😄"
-              : "·";
-
       html += `
-        <div class="item-row" style="border-left:3px solid var(--${moodClass ? moodClass.replace("mood-", "mood-") : "border-subtle"})">
-          <div class="mood-dot ${moodClass}"></div>
-          <div class="item-content" onclick="Widgets.editItem('${cat.id}','${item.id}')">
-            <div class="item-title">${_esc((d.text || "").substring(0, 60))}${(d.text || "").length > 60 ? "..." : ""}</div>
-            <div class="item-subtitle">${d.date || ""} ${d.gratitude ? `· 🙏 ${_esc(d.gratitude).substring(0, 30)}` : ""}</div>
-          </div>
-          <span style="font-size:20px">${moodEmoji}</span>
-          <div class="item-actions">
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
+        <div class="list-item" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="list-content">
+            <div class="list-title">${_esc((d.text || "").substring(0, 60))}${(d.text || "").length > 60 ? "..." : ""}</div>
+            <div class="list-subtitle">${d.date || ""}</div>
           </div>
         </div>
       `;
     }
+
+    html += "</div>";
     return html;
   }
 
@@ -321,19 +256,18 @@ const Widgets = (() => {
   function _renderSubscriptions(cat, items) {
     if (!items.length) return _emptyState("Add your subscriptions");
 
-    const active = items.filter(
-      (i) => i.data.status === "ενεργό" || i.data.status === "free trial",
-    );
+    const active = items.filter(i => i.data.status === "\u03B5\u03BD\u03B5\u03C1\u03B3\u03CC" || i.data.status === "free trial");
     const monthlyTotal = active.reduce((s, i) => {
       const cost = parseFloat(i.data.cost) || 0;
-      return s + (i.data.cycle === "ετήσιο" ? cost / 12 : cost);
+      return s + (i.data.cycle === "\u03B5\u03C4\u03AE\u03C3\u03B9\u03BF" ? cost / 12 : cost);
     }, 0);
 
     let html = `
-      <div style="text-align:center;margin-bottom:var(--space-md)">
-        <span class="text-xs text-secondary">Monthly Cost</span>
-        <div style="font-size:var(--font-xl);font-weight:800">€${monthlyTotal.toFixed(2)}</div>
-      </div>
+      <div class="grouped-card" style="margin:0 0 2px">
+        <div class="list-item" style="justify-content:center;flex-direction:column;padding:16px">
+          <span style="font-size:11px;font-weight:500;color:var(--text-secondary);text-transform:uppercase">Monthly</span>
+          <span style="font-size:24px;font-weight:700;letter-spacing:-0.5px">&euro;${monthlyTotal.toFixed(2)}</span>
+        </div>
     `;
 
     for (const item of items) {
@@ -342,34 +276,32 @@ const Widgets = (() => {
       const trialTag = isTrial && d.trial_end ? _deadlineTag(d.trial_end) : "";
 
       html += `
-        <div class="item-row">
-          <div class="item-content" onclick="Widgets.editItem('${cat.id}','${item.id}')">
-            <div class="item-title">${_esc(d.service)}</div>
-            <div class="item-subtitle">${isTrial ? "🆓 Free trial" : d.cycle || ""}</div>
+        <div class="list-item" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="list-content">
+            <div class="list-title">${_esc(d.service)}</div>
+            <div class="list-subtitle">${isTrial ? "Free trial" : d.cycle || ""}</div>
           </div>
           ${trialTag}
-          <span class="sub-price">${d.status === "ακυρωμένο" ? "—" : `€${parseFloat(d.cost || 0).toFixed(2)}`}</span>
-          <span class="sub-cycle">/${d.cycle === "ετήσιο" ? "yr" : "mo"}</span>
-          <div class="item-actions">
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.editItem('${cat.id}','${item.id}')">✎</button>
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
-          </div>
+          <span style="font-weight:600;font-size:var(--font-md)">${d.status === "\u03B1\u03BA\u03C5\u03C1\u03C9\u03BC\u03AD\u03BD\u03BF" ? "\u2014" : `&euro;${parseFloat(d.cost || 0).toFixed(2)}`}</span>
+          <span style="font-size:var(--font-xs);color:var(--text-secondary)">/${d.cycle === "\u03B5\u03C4\u03AE\u03C3\u03B9\u03BF" ? "yr" : "mo"}</span>
         </div>
       `;
     }
+
+    html += "</div>";
     return html;
   }
 
-  // ---- Travel ----
+  // ---- Travel (horizontal cards + map toggle) ----
   function _renderTravel(cat, items) {
     if (!items.length) return _emptyState("Add your first travel destination");
 
     const mapContainerId = `travel-map-${cat.id}`;
 
     let html = `
-      <div class="map-toggle">
-        <button class="map-toggle-btn active" onclick="Widgets._toggleTravelView('${cat.id}','cards',this)">Cards</button>
-        <button class="map-toggle-btn" onclick="Widgets._toggleTravelView('${cat.id}','map',this)">Map</button>
+      <div class="segmented-control">
+        <button class="seg-btn active" onclick="Widgets._toggleTravelView('${cat.id}','cards',this)">Cards</button>
+        <button class="seg-btn" onclick="Widgets._toggleTravelView('${cat.id}','map',this)">Map</button>
       </div>
       <div id="travel-cards-${cat.id}">
         ${_renderTravelCards(cat, items)}
@@ -382,37 +314,28 @@ const Widgets = (() => {
 
   function _renderTravelCards(cat, items) {
     items = [...items].sort((a, b) =>
-      (b.data.date_from || b.data.date || "").localeCompare(
-        a.data.date_from || a.data.date || "",
-      ),
+      (b.data.date_from || b.data.date || "").localeCompare(a.data.date_from || a.data.date || ""),
     );
-    let html =
-      '<div style="display:flex;gap:var(--space-sm);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:var(--space-sm);-webkit-overflow-scrolling:touch">';
+
+    const isStadium = cat.name === "Stadiums";
+    let html = '<div class="cards-scroll">';
     for (const item of items) {
       const d = item.data;
-      const statusColor = {
-        Completed: "#98AA6D",
-        Planned: "#93B2BB",
-        "Want to Go": "#DDAB63",
-      };
-      const color = statusColor[d.status] || "#93B2BB";
+      const dest = isStadium ? (d.name || d.title || "") : (d.destination || d.title || "");
+      const flagSrc = d.country && typeof TravelMap !== "undefined" ? TravelMap.flagUrl(d.country) : "";
 
       html += `
-<div style="background:var(--bg-card);border-radius:var(--radius-sm);overflow:hidden;cursor:pointer;position:relative;min-width:160px;max-width:160px;scroll-snap-align:start;flex-shrink:0"             onclick="Widgets.editItem('${cat.id}','${item.id}')">
-          ${
-            d.photo
-              ? `<div style="width:100%;aspect-ratio:1;background:url('${d.photo}') center/cover"></div>`
-              : `<div style="width:100%;aspect-ratio:1;background:${color}20;display:flex;align-items:center;justify-content:center;font-size:40px">✈️</div>`
-          }
-          <div style="padding:var(--space-sm)">
-            <div style="font-size:var(--font-sm);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(d.destination || d.stadium || d.title || "")}</div>
-            <div style="font-size:var(--font-xs);color:var(--text-tertiary);display:flex;justify-content:space-between;margin-top:2px">
-              <span>${_esc(d.country || "")}</span>
-              <span style="color:${color};font-weight:600">${d.status || ""}</span>
-            </div>
+        <div class="travel-card" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="travel-card-img-wrap">
+            ${d.photo
+              ? `<img class="travel-card-img" src="${d.photo}" alt="${_esc(dest)}">`
+              : `<div class="travel-card-img" style="background:var(--bg-input);display:flex;align-items:center;justify-content:center;font-size:32px">\u2708\uFE0F</div>`
+            }
+            ${flagSrc ? `<div class="travel-card-flag-wrap"><img class="travel-card-flag" src="${flagSrc}" alt="${_esc(d.country)}"></div>` : ""}
           </div>
-          <button class="btn-icon" style="position:absolute;top:4px;right:4px;width:24px;height:24px;font-size:12px;background:rgba(0,0,0,0.4);color:#fff"
-                  onclick="event.stopPropagation();Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
+          <div class="travel-card-title">${_esc(dest)}</div>
+          <div class="travel-card-meta">${_esc(d.country || "")}</div>
+          ${isStadium ? "" : `<div class="travel-card-date">${_formatTravelDate(d)}</div>`}
         </div>
       `;
     }
@@ -420,15 +343,35 @@ const Widgets = (() => {
     return html;
   }
 
+  function _formatTravelDate(d) {
+    if (!d.date_from && !d.date) return d.status || "";
+
+    const from = d.date_from || d.date;
+    const to = d.date_to;
+
+    if (!to || from === to) {
+      return _shortDate(from);
+    }
+    const fromDate = new Date(from);
+    const toDate = new Date(to);
+    if (fromDate.getFullYear() === toDate.getFullYear()) {
+      return `${fromDate.getDate()} ${MONTHS_SHORT[fromDate.getMonth()]} - ${toDate.getDate()} ${MONTHS_SHORT[toDate.getMonth()]} ${toDate.getFullYear()}`;
+    }
+    return `${_shortDate(from)} - ${_shortDate(to)}`;
+  }
+
+  function _shortDate(dateStr) {
+    if (!dateStr) return "";
+    const d = new Date(dateStr);
+    return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
   function _toggleTravelView(catId, view, btn) {
     const cardsEl = document.getElementById(`travel-cards-${catId}`);
     const mapEl = document.getElementById(`travel-map-${catId}`);
     if (!cardsEl || !mapEl) return;
 
-    // Toggle buttons
-    btn.parentElement
-      .querySelectorAll(".map-toggle-btn")
-      .forEach((b) => b.classList.remove("active"));
+    btn.parentElement.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
 
     if (view === "map") {
@@ -443,111 +386,82 @@ const Widgets = (() => {
     }
   }
 
-  // ---- Generic renderer (for custom categories) ----
+  // ---- Generic (card-based or list) ----
   function _renderGeneric(cat, items) {
-    if (!items.length) return _emptyState(`Empty category`);
+    if (!items.length) return _emptyState("Empty category");
 
     const schema = cat.schema || [];
-    const titleField = schema.find((f) => f.type === "text") || schema[0];
+    const titleField = schema.find(f => f.type === "text") || schema[0];
     const isCards = cat.view_type === "cards";
-    const imageField = schema.find((f) => f.type === "image");
+    const imageField = schema.find(f => f.type === "image");
 
     if (isCards && imageField) {
       return _renderCards(cat, items, schema, titleField, imageField);
     }
 
-    let html = "";
+    let html = '<div class="grouped-card" style="margin:0 0 2px">';
     for (const item of items) {
       const d = item.data;
       const title = titleField ? d[titleField.key] || "Untitled" : "Item";
-      const subtitle = schema
-        .slice(1, 3)
-        .map((f) => {
-          const v = d[f.key];
-          if (!v) return null;
-          if (f.type === "rating") return "★".repeat(v);
-          if (f.type === "checkbox") return v ? "✓" : "";
-          if (f.type === "tags") return (Array.isArray(v) ? v : []).join(", ");
-          if (f.type === "mood")
-            return v === "bad" ? "😔" : v === "ok" ? "😐" : "😄";
-          return v;
-        })
-        .filter(Boolean)
-        .join(" · ");
+      const subtitle = schema.slice(1, 3).map(f => {
+        const v = d[f.key];
+        if (!v) return null;
+        if (f.type === "rating") return "\u2605".repeat(v);
+        if (f.type === "checkbox") return v ? "\u2713" : "";
+        if (f.type === "tags") return (Array.isArray(v) ? v : []).join(", ");
+        if (f.type === "mood") return v === "bad" ? "\u{1F614}" : v === "ok" ? "\u{1F610}" : "\u{1F604}";
+        return v;
+      }).filter(Boolean).join(" \u00B7 ");
 
-      // Check for counter fields (wardrobe wear count etc)
-      const numberField = schema.find(
-        (f) => f.type === "number" && f.label && f.label.includes("φορ"),
-      );
+      const numberField = schema.find(f => f.type === "number" && f.label && f.label.includes("\u03C6\u03BF\u03C1"));
       const hasCounter = numberField && d[numberField.key] !== undefined;
 
-      // Check deadline
-      const dateField = schema.find(
-        (f) => f.type === "date" && f.key !== "date",
-      );
-      const deadlineTag =
-        dateField && d[dateField.key] ? _deadlineTag(d[dateField.key]) : "";
+      const dateField = schema.find(f => f.type === "date" && f.key !== "date");
+      const deadlineTag = dateField && d[dateField.key] ? _deadlineTag(d[dateField.key]) : "";
 
       html += `
-        <div class="item-row">
-          <div class="item-content" onclick="Widgets.editItem('${cat.id}','${item.id}')">
-            <div class="item-title">${_esc(title)}</div>
-            ${subtitle ? `<div class="item-subtitle">${subtitle}</div>` : ""}
+        <div class="list-item" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="list-content">
+            <div class="list-title">${_esc(title)}</div>
+            ${subtitle ? `<div class="list-subtitle">${subtitle}</div>` : ""}
           </div>
-          ${
-            hasCounter
-              ? `
+          ${hasCounter ? `
             <div class="counter-controls">
-              <button class="counter-btn" onclick="Widgets.adjustCounter('${cat.id}','${item.id}','${numberField.key}',-1)">−</button>
+              <button class="counter-btn" onclick="event.stopPropagation();Widgets.adjustCounter('${cat.id}','${item.id}','${numberField.key}',-1)">\u2212</button>
               <span class="counter-value">${d[numberField.key] || 0}</span>
-              <button class="counter-btn" onclick="Widgets.adjustCounter('${cat.id}','${item.id}','${numberField.key}',1)">+</button>
+              <button class="counter-btn" onclick="event.stopPropagation();Widgets.adjustCounter('${cat.id}','${item.id}','${numberField.key}',1)">+</button>
             </div>
-          `
-              : ""
-          }
+          ` : ""}
           ${deadlineTag}
-          <div class="item-actions">
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.editItem('${cat.id}','${item.id}')">✎</button>
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
-          </div>
         </div>
       `;
     }
+    html += "</div>";
     return html;
   }
 
-  // ---- Card view ----
+  // ---- Image Cards (Movies etc) ----
   function _renderCards(cat, items, schema, titleField, imageField) {
-    let html =
-      '<div style="display:flex;gap:var(--space-sm);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:var(--space-sm);-webkit-overflow-scrolling:touch">';
+    const ratingField = schema.find(f => f.type === "rating");
+    const statusField = schema.find(f => f.type === "dropdown" && f.key.includes("status"));
+
+    let html = '<div class="cards-scroll">';
     for (const item of items) {
       const d = item.data;
       const title = titleField ? d[titleField.key] || "" : "";
       const img = d[imageField.key] || "";
-      const ratingField = schema.find((f) => f.type === "rating");
-      const statusField = schema.find(
-        (f) => f.type === "dropdown" && f.key.includes("status"),
-      );
       const rating = ratingField ? d[ratingField.key] : 0;
       const status = statusField ? d[statusField.key] || "" : "";
 
+      const isContact = cat.name === "Contacts";
       html += `
-        <div style="background:var(--bg-card);border-radius:var(--radius-sm);overflow:hidden;cursor:pointer;position:relative;min-width:160px;max-width:160px;scroll-snap-align:start;flex-shrink:0"
-             onclick="Widgets.editItem('${cat.id}','${item.id}')">
-          ${
-            img
-              ? `<div style="width:100%;aspect-ratio:1;background:url('${img}') center/cover;"></div>`
-              : `<div style="width:100%;aspect-ratio:1;background:${cat.color}20;display:flex;align-items:center;justify-content:center;font-size:32px">${cat.icon}</div>`
+        <div class="image-card${isContact ? " contact-card" : ""}" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          ${img
+            ? `<img class="image-card-img" src="${img}" alt="${_esc(title)}">`
+            : `<div class="image-card-img" style="display:flex;align-items:center;justify-content:center;font-size:32px;background:var(--bg-input)">${cat.icon}</div>`
           }
-          <div style="padding:var(--space-sm)">
-            <div style="font-size:var(--font-sm);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(title)}</div>
-            <div style="font-size:var(--font-xs);color:var(--text-tertiary);display:flex;justify-content:space-between;margin-top:2px">
-              <span>${status}</span>
-              <span style="color:var(--accent-orange)">${rating ? "★".repeat(rating) : ""}</span>
-            </div>
-          </div>
-          <button class="btn-icon" style="position:absolute;top:4px;right:4px;width:24px;height:24px;font-size:12px;background:rgba(0,0,0,0.5)"
-                  onclick="event.stopPropagation();Widgets.deleteItem('${cat.id}','${item.id}')">✕</button>
+          <div class="image-card-title">${_esc(title)}</div>
+          <div class="image-card-meta">${status}${rating ? ` \u00B7 <span style="color:var(--accent-orange)">\u2605${rating}</span>` : ""}</div>
         </div>
       `;
     }
@@ -559,19 +473,10 @@ const Widgets = (() => {
   function _deadlineTag(dateStr) {
     const days = State.daysUntil(dateStr);
     let cls, text;
-    if (days < 0) {
-      cls = "urgent";
-      text = `${Math.abs(days)}d πριν!`;
-    } else if (days === 0) {
-      cls = "urgent";
-      text = "Today";
-    } else if (days <= 3) {
-      cls = "soon";
-      text = `${days}d`;
-    } else {
-      cls = "ok";
-      text = `${days}d`;
-    }
+    if (days < 0) { cls = "urgent"; text = `${Math.abs(days)}d overdue`; }
+    else if (days === 0) { cls = "urgent"; text = "Today"; }
+    else if (days <= 3) { cls = "soon"; text = `${days}d`; }
+    else { cls = "ok"; text = `${days}d`; }
     return `<span class="deadline-tag ${cls}">${text}</span>`;
   }
 
@@ -584,25 +489,17 @@ const Widgets = (() => {
     const cat = State.getCategory(categoryId);
     if (!cat) {
       console.error("Category not found in state:", categoryId);
-      console.log(
-        "Available categories:",
-        State.get("categories").map((c) => ({ id: c.id, name: c.name })),
-      );
-      // Try to reload and retry
       App.loadCategories().then(() => {
         const retry = State.getCategory(categoryId);
-        if (retry) {
-          addItem(categoryId);
-        } else {
-          alert("Category not found. Try refreshing.");
-        }
+        if (retry) addItem(categoryId);
+        else alert("Category not found. Try refreshing.");
       });
       return;
     }
 
     const formHtml = Modal.buildForm(cat.schema || []);
     Modal.open({
-      title: `${cat.icon} New: ${cat.name}`,
+      title: `New: ${cat.name}`,
       body: formHtml,
       footer: `
         <div style="flex:1"></div>
@@ -614,19 +511,17 @@ const Widgets = (() => {
 
   async function _saveNewItem(categoryId) {
     const cat = State.getCategory(categoryId);
-    if (!cat) {
-      alert("Category not found. Try refreshing.");
-      Modal.close();
-      return;
-    }
+    if (!cat) { alert("Category not found. Try refreshing."); Modal.close(); return; }
     const data = Modal.collectFormData(cat.schema || []);
 
+    Modal.setLoading(true);
     try {
       await DB.createItem(categoryId, data);
       Modal.close();
       await App.loadCategoryItems(categoryId);
       App.renderDashboard();
     } catch (err) {
+      Modal.setLoading(false);
       console.error("Save item error:", err);
       alert("Error: " + err.message);
     }
@@ -634,20 +529,14 @@ const Widgets = (() => {
 
   function editItem(categoryId, itemId) {
     const cat = State.getCategory(categoryId);
-    if (!cat) {
-      alert("Category not found. Try refreshing.");
-      return;
-    }
+    if (!cat) { alert("Category not found. Try refreshing."); return; }
     const items = State.getCategoryItems(categoryId);
-    const item = items.find((i) => i.id === itemId);
-    if (!item) {
-      alert("Item not found.");
-      return;
-    }
+    const item = items.find(i => i.id === itemId);
+    if (!item) { alert("Item not found."); return; }
 
     const formHtml = Modal.buildForm(cat.schema, item.data);
     Modal.open({
-      title: `✎ ${cat.name}`,
+      title: `Edit ${cat.name}`,
       body: formHtml,
       footer: `
         <button class="btn btn-danger" onclick="Widgets.deleteItem('${categoryId}','${itemId}')">Delete</button>
@@ -660,19 +549,17 @@ const Widgets = (() => {
 
   async function _saveEditItem(categoryId, itemId) {
     const cat = State.getCategory(categoryId);
-    if (!cat) {
-      alert("Category not found.");
-      Modal.close();
-      return;
-    }
+    if (!cat) { alert("Category not found."); Modal.close(); return; }
     const data = Modal.collectFormData(cat.schema || []);
 
+    Modal.setLoading(true);
     try {
       await DB.updateItem(itemId, data);
       Modal.close();
       await App.loadCategoryItems(categoryId);
       App.renderDashboard();
     } catch (err) {
+      Modal.setLoading(false);
       console.error("Update item error:", err);
       alert("Error: " + err.message);
     }
@@ -682,11 +569,14 @@ const Widgets = (() => {
     Modal.confirm({
       message: "Are you sure you want to delete this item?",
       onConfirm: async () => {
+        Modal.setLoading(true);
         try {
           await DB.deleteItem(itemId);
+          Modal.close();
           await App.loadCategoryItems(categoryId);
           App.renderDashboard();
         } catch (err) {
+          Modal.setLoading(false);
           console.error("Delete error:", err);
         }
       },
@@ -695,7 +585,7 @@ const Widgets = (() => {
 
   async function toggleTaskDone(categoryId, itemId, done) {
     const items = State.getCategoryItems(categoryId);
-    const item = items.find((i) => i.id === itemId);
+    const item = items.find(i => i.id === itemId);
     if (!item) return;
 
     item.data.done = done;
@@ -711,7 +601,6 @@ const Widgets = (() => {
   async function toggleHabit(itemId, date, categoryId) {
     try {
       await DB.toggleHabitLog(itemId, date);
-      // Update local state
       const logs = State.get("habitLogs");
       if (!logs[itemId]) logs[itemId] = {};
       const current = logs[itemId][date]?.done || false;
@@ -725,7 +614,7 @@ const Widgets = (() => {
 
   async function adjustCounter(categoryId, itemId, fieldKey, delta) {
     const items = State.getCategoryItems(categoryId);
-    const item = items.find((i) => i.id === itemId);
+    const item = items.find(i => i.id === itemId);
     if (!item) return;
 
     const current = parseInt(item.data[fieldKey]) || 0;
@@ -742,52 +631,45 @@ const Widgets = (() => {
 
   async function moveWidget(catId, direction) {
     const cats = State.get("categories");
-    const idx = cats.findIndex((c) => c.id === catId);
+    const idx = cats.findIndex(c => c.id === catId);
     const newIdx = idx + direction;
     if (newIdx < 0 || newIdx >= cats.length) return;
     [cats[idx], cats[newIdx]] = [cats[newIdx], cats[idx]];
     cats.forEach((c, i) => (c.sort_order = i));
     State.set("categories", [...cats]);
     App.renderDashboard();
-    const orderedIds = cats.map((c) => c.id);
-    try {
-      await DB.reorderCategories(orderedIds);
-    } catch (e) {
-      console.error(e);
-    }
+    try { await DB.reorderCategories(cats.map(c => c.id)); } catch (e) { console.error(e); }
   }
 
   async function hideWidget(catId) {
     try {
       await DB.updateCategory(catId, { visible: false });
       const cats = State.get("categories");
-      const cat = cats.find((c) => c.id === catId);
+      const cat = cats.find(c => c.id === catId);
       if (cat) cat.visible = false;
       State.set("categories", [...cats]);
       App.renderDashboard();
-    } catch (e) {
-      console.error(e);
-    }
+    } catch (e) { console.error(e); }
   }
 
   function showCompleted(categoryId) {
     const cat = State.getCategory(categoryId);
     const items = State.getCategoryItems(categoryId);
-    const done = items.filter((i) => i.data.done);
+    const done = items.filter(i => i.data.done);
     let html = "";
     for (const item of done) {
       const d = item.data;
       html += `
-        <div class="item-row done">
-          <div class="checkbox priority-low checked" onclick="Widgets.toggleTaskDone('${categoryId}','${item.id}',false)">✓</div>
-          <div class="item-content">
-            <div class="item-title" style="text-decoration:line-through">${_esc(d.title || "Untitled")}</div>
+        <div class="list-item">
+          <div class="task-check done" onclick="Widgets.toggleTaskDone('${categoryId}','${item.id}',false)"></div>
+          <div class="list-content">
+            <div class="list-title" style="text-decoration:line-through;color:var(--text-tertiary)">${_esc(d.title || "Untitled")}</div>
           </div>
-          <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${categoryId}','${item.id}')">✕</button>
+          <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${categoryId}','${item.id}')">\u2715</button>
         </div>`;
     }
     Modal.open({
-      title: `${cat.icon} Completed Tasks`,
+      title: "Completed Tasks",
       body: html || '<div class="empty-state"><p>No completed tasks</p></div>',
     });
   }
@@ -795,9 +677,7 @@ const Widgets = (() => {
   function showAllExpenses(categoryId) {
     const cat = State.getCategory(categoryId);
     const items = State.getCategoryItems(categoryId);
-    const COLORS = EXPENSE_COLORS;
 
-    // Group by month
     const months = {};
     for (const item of items) {
       const m = (item.data.date || "No date").slice(0, 7);
@@ -805,52 +685,39 @@ const Widgets = (() => {
       months[m].push(item);
     }
 
-    // Sort months newest first
     const sortedMonths = Object.keys(months).sort((a, b) => b.localeCompare(a));
 
     let html = "";
     for (const month of sortedMonths) {
       const monthItems = months[month];
-      const total = monthItems.reduce(
-        (s, i) => s + (parseFloat(i.data.amount) || 0),
-        0,
-      );
-      const label = month === "No date" ? "No date" : month;
+      const total = monthItems.reduce((s, i) => s + (parseFloat(i.data.amount) || 0), 0);
 
       html += `
         <div style="margin-bottom:var(--space-lg)">
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:var(--space-sm) 0;margin-bottom:var(--space-sm)">
-            <span style="font-weight:700;font-size:var(--font-md)">${label}</span>
-            <span style="font-weight:800;font-size:var(--font-md)">€${total.toFixed(2)}</span>
+          <div style="display:flex;justify-content:space-between;padding:var(--space-sm) 0;margin-bottom:var(--space-sm)">
+            <span style="font-weight:700">${month}</span>
+            <span style="font-weight:800">&euro;${total.toFixed(2)}</span>
           </div>`;
 
-      for (const item of monthItems.sort((a, b) =>
-        (b.data.date || "").localeCompare(a.data.date || ""),
-      )) {
+      for (const item of monthItems.sort((a, b) => (b.data.date || "").localeCompare(a.data.date || ""))) {
         const d = item.data;
         html += `
-          <div class="item-row">
-            <span class="cat-dot" style="background:${COLORS[d.category] || "#98989e"}"></span>
-            <div class="item-content" onclick="Widgets.editItem('${categoryId}','${item.id}')">
-              <div class="item-title">${_esc(d.description || d.category)}</div>
-              <div class="item-subtitle">${d.date || ""}</div>
+          <div class="list-item" onclick="Widgets.editItem('${categoryId}','${item.id}')">
+            <div class="legend-dot" style="background:${EXPENSE_COLORS[d.category] || "#98989e"}"></div>
+            <div class="list-content">
+              <div class="list-title">${_esc(d.description || d.category)}</div>
+              <div class="list-subtitle">${d.date || ""}</div>
             </div>
-            <span style="font-weight:700">€${parseFloat(d.amount || 0).toFixed(2)}</span>
-            <button class="btn-icon" style="width:24px;height:24px;font-size:12px" onclick="Widgets.deleteItem('${categoryId}','${item.id}')">✕</button>
+            <span style="font-weight:700">&euro;${parseFloat(d.amount || 0).toFixed(2)}</span>
           </div>`;
       }
       html += "</div>";
     }
 
-    const grandTotal = items.reduce(
-      (s, i) => s + (parseFloat(i.data.amount) || 0),
-      0,
-    );
+    const grandTotal = items.reduce((s, i) => s + (parseFloat(i.data.amount) || 0), 0);
     Modal.open({
-      title: `${cat.icon} All Expenses`,
-      body:
-        `<div style="text-align:center;margin-bottom:var(--space-lg);padding:var(--space-md);background:var(--bg-input);border-radius:var(--radius-sm)"><div style="font-size:var(--font-xs);color:var(--text-tertiary)">All Time Total</div><div style="font-size:var(--font-2xl);font-weight:800">€${grandTotal.toFixed(2)}</div></div>` +
-        html,
+      title: "All Expenses",
+      body: `<div style="text-align:center;margin-bottom:var(--space-lg);padding:var(--space-md);background:var(--bg-input);border-radius:var(--radius-sm)"><div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase">All Time</div><div style="font-size:24px;font-weight:700">&euro;${grandTotal.toFixed(2)}</div></div>` + html,
     });
   }
 
@@ -862,19 +729,22 @@ const Widgets = (() => {
     const widget = document.getElementById(widgetId);
     if (!widget) return;
     widget.classList.toggle("collapsed");
+    const isCollapsed = widget.classList.contains("collapsed");
+    const chevron = widget.querySelector(".wctl-chevron");
+    if (chevron) chevron.classList.toggle("collapsed", isCollapsed);
     const catId = widget.dataset.catId;
     if (catId) {
       const state = _getCollapsedState();
-      state[catId] = widget.classList.contains("collapsed");
+      state[catId] = isCollapsed;
       localStorage.setItem("lifeos_collapsed", JSON.stringify(state));
     }
   }
 
-  // ---- Drag & drop reordering ----
+  // ---- Drag & drop ----
   let _draggedWidget = null;
 
   function initDragDrop(container) {
-    container.addEventListener("dragstart", (e) => {
+    container.addEventListener("dragstart", e => {
       const widget = e.target.closest(".widget");
       if (!widget) return;
       _draggedWidget = widget;
@@ -882,91 +752,55 @@ const Widgets = (() => {
       e.dataTransfer.effectAllowed = "move";
     });
 
-    container.addEventListener("dragend", (e) => {
+    container.addEventListener("dragend", () => {
       if (_draggedWidget) _draggedWidget.classList.remove("dragging");
-      document
-        .querySelectorAll(".widget.drag-over")
-        .forEach((w) => w.classList.remove("drag-over"));
+      document.querySelectorAll(".widget.drag-over").forEach(w => w.classList.remove("drag-over"));
       _draggedWidget = null;
       _saveOrder(container);
     });
 
-    container.addEventListener("dragover", (e) => {
+    container.addEventListener("dragover", e => {
       e.preventDefault();
       const widget = e.target.closest(".widget");
       if (!widget || widget === _draggedWidget) return;
-
-      document
-        .querySelectorAll(".widget.drag-over")
-        .forEach((w) => w.classList.remove("drag-over"));
+      document.querySelectorAll(".widget.drag-over").forEach(w => w.classList.remove("drag-over"));
       widget.classList.add("drag-over");
-
       const rect = widget.getBoundingClientRect();
       const midY = rect.top + rect.height / 2;
-      if (e.clientY < midY) {
-        widget.parentNode.insertBefore(_draggedWidget, widget);
-      } else {
-        widget.parentNode.insertBefore(_draggedWidget, widget.nextSibling);
-      }
+      if (e.clientY < midY) widget.parentNode.insertBefore(_draggedWidget, widget);
+      else widget.parentNode.insertBefore(_draggedWidget, widget.nextSibling);
     });
 
-    // Touch support for mobile
     let _touchWidget = null;
-    let _touchClone = null;
-    let _touchStartY = 0;
     let _longPressTimer = null;
 
-    container.addEventListener(
-      "touchstart",
-      (e) => {
-        const header = e.target.closest(".widget-header");
-        if (!header) return;
-        const widget = header.closest(".widget");
-        _touchStartY = e.touches[0].clientY;
+    container.addEventListener("touchstart", e => {
+      const header = e.target.closest(".section-header");
+      if (!header) return;
+      const widget = header.closest(".widget");
+      _longPressTimer = setTimeout(() => {
+        _touchWidget = widget;
+        widget.style.opacity = "0.5";
+        navigator.vibrate?.(50);
+      }, 500);
+    }, { passive: true });
 
-        _longPressTimer = setTimeout(() => {
-          _touchWidget = widget;
-          widget.style.opacity = "0.5";
-          navigator.vibrate?.(50);
-        }, 500);
-      },
-      { passive: true },
-    );
-
-    container.addEventListener(
-      "touchmove",
-      (e) => {
-        if (_longPressTimer) {
-          clearTimeout(_longPressTimer);
-          _longPressTimer = null;
-        }
-        if (!_touchWidget) return;
-
-        const touch = e.touches[0];
-        const target = document.elementFromPoint(touch.clientX, touch.clientY);
-        const overWidget = target?.closest(".widget");
-
-        if (overWidget && overWidget !== _touchWidget) {
-          const rect = overWidget.getBoundingClientRect();
-          const midY = rect.top + rect.height / 2;
-          if (touch.clientY < midY) {
-            overWidget.parentNode.insertBefore(_touchWidget, overWidget);
-          } else {
-            overWidget.parentNode.insertBefore(
-              _touchWidget,
-              overWidget.nextSibling,
-            );
-          }
-        }
-      },
-      { passive: true },
-    );
+    container.addEventListener("touchmove", e => {
+      if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
+      if (!_touchWidget) return;
+      const touch = e.touches[0];
+      const target = document.elementFromPoint(touch.clientX, touch.clientY);
+      const overWidget = target?.closest(".widget");
+      if (overWidget && overWidget !== _touchWidget) {
+        const rect = overWidget.getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        if (touch.clientY < midY) overWidget.parentNode.insertBefore(_touchWidget, overWidget);
+        else overWidget.parentNode.insertBefore(_touchWidget, overWidget.nextSibling);
+      }
+    }, { passive: true });
 
     container.addEventListener("touchend", () => {
-      if (_longPressTimer) {
-        clearTimeout(_longPressTimer);
-        _longPressTimer = null;
-      }
+      if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
       if (_touchWidget) {
         _touchWidget.style.opacity = "1";
         _saveOrder(container);
@@ -977,40 +811,24 @@ const Widgets = (() => {
 
   async function _saveOrder(container) {
     const widgets = container.querySelectorAll(".widget[data-cat-id]");
-    const orderedIds = Array.from(widgets).map((w) => w.dataset.catId);
+    const orderedIds = Array.from(widgets).map(w => w.dataset.catId);
     try {
       await DB.reorderCategories(orderedIds);
-      // Update local state
       const cats = State.get("categories");
       orderedIds.forEach((id, i) => {
-        const c = cats.find((c) => c.id === id);
+        const c = cats.find(c => c.id === id);
         if (c) c.sort_order = i;
       });
-      State.set(
-        "categories",
-        [...cats].sort((a, b) => a.sort_order - b.sort_order),
-      );
-    } catch (err) {
-      console.error("Reorder error:", err);
-    }
+      State.set("categories", [...cats].sort((a, b) => a.sort_order - b.sort_order));
+    } catch (err) { console.error("Reorder error:", err); }
   }
 
   return {
-    renderWidget,
-    addItem,
-    editItem,
-    deleteItem,
-    toggleTaskDone,
-    toggleHabit,
-    adjustCounter,
-    showAllExpenses,
-    toggleCollapse,
-    moveWidget,
-    hideWidget,
-    showCompleted,
-    _toggleTravelView,
-    initDragDrop,
-    _saveNewItem,
-    _saveEditItem,
+    renderWidget, renderCategoryBody: _renderCategoryBody,
+    addItem, editItem, deleteItem,
+    toggleTaskDone, toggleHabit, adjustCounter,
+    showAllExpenses, toggleCollapse, moveWidget,
+    hideWidget, showCompleted, _toggleTravelView,
+    initDragDrop, _saveNewItem, _saveEditItem,
   };
 })();

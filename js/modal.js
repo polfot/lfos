@@ -18,7 +18,7 @@ const Modal = (() => {
     return _overlay;
   }
 
-  function open({ title, body, footer, onClose }) {
+  function open({ title, body, footer, onClose, headerActions }) {
     _ensureOverlay();
     _onClose = onClose || null;
 
@@ -27,7 +27,10 @@ const Modal = (() => {
       <div class="modal-handle"></div>
       <div class="modal-header">
         <h3 class="modal-title">${title || ''}</h3>
-        <button class="modal-close" onclick="Modal.close()">✕</button>
+        <div class="modal-header-actions">
+          ${headerActions || ''}
+          <button class="modal-close" onclick="Modal.close()">✕</button>
+        </div>
       </div>
       <div class="modal-body">${body || ''}</div>
       ${footer ? `<div class="modal-footer">${footer}</div>` : ''}
@@ -77,8 +80,8 @@ const Modal = (() => {
     });
 
     document.getElementById('modal-confirm-btn').addEventListener('click', () => {
-      close();
       if (onConfirm) onConfirm();
+      else close();
     });
   }
 
@@ -209,6 +212,20 @@ const Modal = (() => {
     return data;
   }
 
+  function setLoading(show) {
+    if (!_overlay) return;
+    const modal = _overlay.querySelector('.modal');
+    const existing = modal.querySelector('.modal-loading');
+    if (show && !existing) {
+      const el = document.createElement('div');
+      el.className = 'modal-loading';
+      el.innerHTML = '<div class="loading-spinner"></div>';
+      modal.appendChild(el);
+    } else if (!show && existing) {
+      existing.remove();
+    }
+  }
+
   // Rating star click handler (delegated)
   document.addEventListener('click', (e) => {
     const star = e.target.closest('.rating .star');
@@ -265,7 +282,7 @@ const Modal = (() => {
   }
 
   return {
-    open, close, confirm, buildForm, collectFormData,
+    open, close, confirm, buildForm, collectFormData, setLoading,
     _selectMood, _handleImageUpload,
   };
 })();

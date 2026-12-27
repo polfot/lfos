@@ -6,6 +6,16 @@ const App = (() => {
   let _initialized = false;
 
   async function init() {
+    // Demo mode — fake data, no Supabase
+    if (typeof Demo !== "undefined" && Demo.init()) {
+      State.set("user", { email: "demo@lifeos.app" });
+      _initialized = true;
+      Demo.seed();
+      render();
+      if (typeof TravelMap !== "undefined") TravelMap.initMapKit();
+      return;
+    }
+
     // Read config
     const config = getConfig();
     if (!config.supabaseUrl || !config.supabaseKey) {
@@ -301,29 +311,35 @@ const App = (() => {
     const allItems = State.get("items");
 
     let html = `<h2 class="page-title">Categories</h2>`;
-    html += `<div style="background:var(--bg-surface);border-radius:var(--radius-md);overflow:hidden">`;
+    html += `<div style="padding:0 16px"><div class="grouped-card" style="margin:0;padding:8px 0">`;
 
+    const catIcons = {Tasks:"\u2713",Habits:"\u25CE",Expenses:"\u20AC",Journal:"\u270E",Books:"\u{1F4D6}",Movies:"\u{1F3AC}",Subscriptions:"\u{1F504}",Contacts:"\u{1F464}",Goals:"\u{1F3AF}",Projects:"\u{1F4E6}",Travel:"\u2708",Stadiums:"\u{1F3DF}"};
     for (const cat of categories) {
       const items = allItems[cat.id] || [];
+      const icon = catIcons[cat.name] || cat.name.charAt(0).toUpperCase();
+      const isVisible = cat.visible !== false;
       html += `
-        <div class="item-row" style="padding:var(--space-md) var(--space-lg)" onclick="App.openCategoryView('${cat.id}')">
-          <span style="font-size:24px">${cat.icon}</span>
-          <div class="item-content">
-            <div class="item-title">${cat.name}</div>
-            <div class="item-subtitle">${items.length} items · ${cat.view_type}</div>
+        <div class="cat-row" onclick="App.openCategoryView('${cat.id}')">
+          <div class="cat-row-icon">${icon}</div>
+          <div class="cat-row-right">
+            <div class="cat-row-info">
+              <div class="cat-row-name">${cat.name}</div>
+              <div class="cat-row-count">${items.length} items</div>
+            </div>
+            <div class="cat-row-end">
+              <div class="cat-toggle ${isVisible ? "on" : ""}" onclick="event.stopPropagation();App.toggleCategoryVisibility('${cat.id}')">
+                <div class="cat-toggle-knob"></div>
+              </div>
+              <svg class="cat-row-chevron" width="7" height="12" viewBox="0 0 7 12" fill="none"><path d="M1 1L6 6L1 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
           </div>
-          <span class="cat-dot" style="background:${cat.color}"></span>
-          <button class="btn-icon" style="width:28px;height:28px;font-size:14px"
-                  onclick="event.stopPropagation();App.toggleCategoryVisibility('${cat.id}')">${cat.visible === false ? "👁" : "👁‍🗨"}</button>
-          <button class="btn-icon" style="width:28px;height:28px;font-size:14px"
-                  onclick="event.stopPropagation();Schema.openCategoryEditor(State.getCategory('${cat.id}'))">✎</button>
         </div>
       `;
     }
 
-    html += `</div>`;
+    html += `</div></div>`;
     html += `
-      <button class="add-category-btn" style="margin-top:var(--space-lg)" onclick="Schema.openCategoryEditor()">
+      <button class="add-category-btn" onclick="Schema.openCategoryEditor()">
         + New Category
       </button>
     `;
@@ -336,14 +352,12 @@ const App = (() => {
     const items = State.getCategoryItems(categoryId);
     if (!cat) return;
 
+    const bodyHtml = Widgets.renderCategoryBody(cat, items);
+
     Modal.open({
-      title: `${cat.icon} ${cat.name}`,
-      body: `
-        
-        ${Widgets.renderWidget(cat, items)
-          .replace(/<div class="widget[^>]*>/, "<div>")
-          .replace(/<div class="widget-header[\s\S]*?<\/div>\s*<\/div>/, "")}
-      `,
+      title: cat.name,
+      headerActions: `<button class="modal-add-btn" onclick="Modal.close();Widgets.addItem('${cat.id}')">Add New +</button>`,
+      body: `<div class="category-detail-view">${bodyHtml}</div>`,
     });
   }
 
@@ -351,7 +365,7 @@ const App = (() => {
     const container = document.getElementById("page-search");
     container.innerHTML = `
       <h2 class="page-title">Search</h2>
-      <div style="display:flex;gap:var(--space-sm)">
+      <div style="display:flex;gap:var(--space-sm);padding:0 16px">
         <input type="text" id="search-input" placeholder="Search anything..." oninput="App.runSearch()" style="flex:1">
         <div style="position:relative;width:44px;flex-shrink:0">
           <input type="date" id="search-date" onchange="App.runSearch()" style="width:100%;height:100%;padding:0;opacity:0;position:absolute;inset:0;cursor:pointer">
@@ -360,7 +374,7 @@ const App = (() => {
           </div>
         </div>
       </div>
-      <div id="search-results" style="margin-top:var(--space-lg)"></div>
+      <div id="search-results" style="margin-top:var(--space-lg);padding:0 16px"></div>
     `;
   }
 
@@ -418,11 +432,11 @@ const App = (() => {
         count++;
 
         html += `
-          <div class="item-row" style="padding:var(--space-md) var(--space-lg)" onclick="Widgets.editItem('${cat.id}','${item.id}')">
+          <div class="list-item" onclick="Widgets.editItem('${cat.id}','${item.id}')">
             <span>${cat.icon}</span>
-            <div class="item-content">
-              <div class="item-title">${_esc(title)}</div>
-              <div class="item-subtitle">${cat.name}</div>
+            <div class="list-content">
+              <div class="list-title">${_esc(title)}</div>
+              <div class="list-subtitle">${cat.name}</div>
             </div>
           </div>
         `;
@@ -433,7 +447,7 @@ const App = (() => {
       ? `<div style="font-size:var(--font-sm);color:var(--text-secondary);margin-bottom:var(--space-md)">${count} item${count !== 1 ? "s" : ""} on ${dateFilter}</div>`
       : "";
     const wrapped = html
-      ? `<div style="background:var(--bg-surface);border-radius:var(--radius-md);overflow:hidden">${html}</div>`
+      ? `<div class="grouped-card" style="margin:0">${html}</div>`
       : '<div class="empty-state"><p>No results</p></div>';
     results.innerHTML = header + wrapped;
   }
@@ -445,15 +459,17 @@ const App = (() => {
     container.innerHTML = `
       <h2 class="page-title">Settings</h2>
 
-      <div style="background:var(--bg-surface);border-radius:var(--radius-md);padding:var(--space-lg);margin-bottom:var(--space-lg)">
-        <div class="text-sm text-secondary" style="margin-bottom:var(--space-xs)">Signed in as</div>
-        <div style="font-weight:600">${user?.email || "—"}</div>
-      </div>
+      <div style="padding:0 16px">
+        <div class="grouped-card" style="margin:0 0 var(--space-lg);padding:var(--space-lg)">
+          <div style="font-size:11px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;margin-bottom:var(--space-xs)">Signed in as</div>
+          <div style="font-weight:600">${user?.email || "—"}</div>
+        </div>
 
-      <div style="display:flex;flex-direction:column;gap:var(--space-sm)">
-        <button class="btn btn-secondary btn-full" onclick="App.exportData()">📦 Export Data</button>
-        <button class="btn btn-secondary btn-full" onclick="App.resetConfig()">🔧 Change Supabase Config</button>
-        <button class="btn btn-danger btn-full" onclick="App.logout()">🚪 Sign Out</button>
+        <div style="display:flex;flex-direction:column;gap:var(--space-sm)">
+          <button class="btn btn-secondary btn-full" onclick="App.exportData()">Export Data</button>
+          <button class="btn btn-secondary btn-full" onclick="App.resetConfig()">Change Supabase Config</button>
+          <button class="btn btn-danger btn-full" onclick="App.logout()">Sign Out</button>
+        </div>
       </div>
     `;
   }

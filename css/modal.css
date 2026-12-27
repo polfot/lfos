@@ -21,6 +21,7 @@
 }
 
 .modal {
+  position: relative;
   width: 100%;
   max-width: var(--max-width);
   max-height: 92dvh;
@@ -59,8 +60,8 @@
   width: 30px;
   height: 30px;
   border-radius: var(--radius-full);
-  background: rgba(120, 120, 128, 0.12);
-  color: var(--text-secondary);
+  background: rgba(0, 122, 255, 0.12);
+  color: #007AFF;
   font-size: 16px;
   display: flex;
   align-items: center;
@@ -70,7 +71,32 @@
 }
 
 .modal-close:active {
-  background: rgba(120, 120, 128, 0.2);
+  background: rgba(0, 122, 255, 0.2);
+}
+
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(0, 122, 255, 0.12);
+  color: #007AFF;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+}
+
+.modal-add-btn:active {
+  background: rgba(0, 122, 255, 0.2);
 }
 
 .modal-body {
@@ -82,6 +108,24 @@
   display: flex;
   gap: var(--space-sm);
   border-top: 0.5px solid var(--border-subtle);
+}
+
+/* Category detail view — cards wrap vertically */
+.category-detail-view .cards-scroll {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 14px;
+}
+.category-detail-view .image-card {
+  min-width: calc(50% - 7px);
+  max-width: calc(50% - 7px);
+}
+.category-detail-view .travel-card {
+  min-width: calc(50% - 7px);
+  max-width: calc(50% - 7px);
+}
+.category-detail-view .contact-card .image-card-img {
+  width: 100%;
 }
 
 /* Form group inside modals */
@@ -200,6 +244,23 @@
   display: flex;
   gap: var(--space-sm);
   justify-content: center;
+}
+
+/* Loading overlay inside modal */
+.modal-loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.modal-loading .loading-spinner {
+  width: 28px;
+  height: 28px;
 }
 
 /* Image upload area */
