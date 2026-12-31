@@ -161,6 +161,8 @@ const App = (() => {
       if (cats.length === 0) {
         await seedBuiltins();
         await loadCategories();
+      } else {
+        await _ensureNewBuiltins();
       }
 
       // Load items for all categories
@@ -225,6 +227,23 @@ const App = (() => {
       templates[i].sort_order = i;
       await DB.createCategory(templates[i]);
     }
+  }
+
+  async function _ensureNewBuiltins() {
+    const SEED_V = 2;
+    const stored = parseInt(localStorage.getItem("lifeos_seeded_v") || "1");
+    if (stored >= SEED_V) return;
+    const cats = State.get("categories");
+    const existing = new Set(cats.map(c => c.name));
+    const templates = Schema.getBuiltinTemplates();
+    for (const tmpl of templates) {
+      if (!existing.has(tmpl.name)) {
+        tmpl.sort_order = cats.length;
+        await DB.createCategory(tmpl);
+      }
+    }
+    localStorage.setItem("lifeos_seeded_v", String(SEED_V));
+    await loadCategories();
   }
 
   // ---- Rendering ----
@@ -313,7 +332,7 @@ const App = (() => {
     let html = `<h2 class="page-title">Categories</h2>`;
     html += `<div style="padding:0 16px"><div class="grouped-card" style="margin:0;padding:8px 0">`;
 
-    const catIcons = {Tasks:"\u2713",Habits:"\u25CE",Expenses:"\u20AC",Journal:"\u270E",Books:"\u{1F4D6}",Movies:"\u{1F3AC}",Subscriptions:"\u{1F504}",Contacts:"\u{1F464}",Goals:"\u{1F3AF}",Projects:"\u{1F4E6}",Travel:"\u2708",Stadiums:"\u{1F3DF}"};
+    const catIcons = {Tasks:"\u2713",Habits:"\u25CE",Expenses:"\u20AC",Journal:"\u270E",Books:"\u{1F4D6}",Movies:"\u{1F3AC}",Subscriptions:"\u{1F504}",Contacts:"\u{1F464}",Goals:"\u{1F3AF}",Projects:"\u{1F4E6}",Travel:"\u2708",Stadiums:"\u{1F3DF}","Work Leave":"\u{1F4BC}"};
     for (const cat of categories) {
       const items = allItems[cat.id] || [];
       const icon = catIcons[cat.name] || cat.name.charAt(0).toUpperCase();

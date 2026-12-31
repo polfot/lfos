@@ -944,6 +944,29 @@ const Schema = (() => {
           { key: "notes", label: "Notes", type: "text", long: true },
         ],
       },
+      {
+        name: "Work Leave",
+        icon: "💼",
+        color: "#007AFF",
+        is_builtin: true,
+        view_type: "calendar",
+        schema: [
+          { key: "date", label: "Date", type: "date" },
+          {
+            key: "type",
+            label: "Type",
+            type: "dropdown",
+            options: [
+              "Leave",
+              "Telework",
+              "Telework from Abroad",
+              "Sick Leave (Doctor)",
+              "Sick Leave (No Doctor)",
+            ],
+          },
+          { key: "notes", label: "Notes", type: "text", long: true },
+        ],
+      },
     ];
   }
 

@@ -143,8 +143,123 @@ const Today = (() => {
           </div>
         </div>
       ` : ""}
+
+      ${_renderMiniCal(categories, allItems, today)}
     `;
   }
 
-  return { render };
+  let _miniCalMonth = null;
+
+  const CAT_COLORS = {
+    Tasks:"#FF3B30", Habits:"#34C759", Expenses:"#FF9500",
+    Journal:"#5856D6", Subscriptions:"#007AFF", Contacts:"#FF2D55",
+    Goals:"#AF52DE", Projects:"#5AC8FA", Travel:"#30B0C7",
+    Stadiums:"#FFD60A", "Work Leave":"#007AFF", Books:"#A2845E", Movies:"#FF6482",
+  };
+  const DATE_KEYS = ["date","deadline","renewal_date"];
+
+  function _renderMiniCal(categories, allItems, today) {
+    const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+    const viewMonth = _miniCalMonth || currentMonth;
+    const [year, month] = viewMonth.split("-").map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const prevMonthDays = new Date(year, month - 1, 0).getDate();
+
+    let startDow = new Date(year, month - 1, 1).getDay() - 1;
+    if (startDow < 0) startDow = 6;
+
+    const EXCLUDE = new Set(["Expenses", "Work Leave"]);
+    const dayEntries = {};
+    for (const cat of categories) {
+      if (EXCLUDE.has(cat.name)) continue;
+      const items = allItems[cat.id] || [];
+      const color = cat.color || CAT_COLORS[cat.name] || "#98989e";
+      for (const item of items) {
+        for (const key of DATE_KEYS) {
+          const d = item.data[key];
+          if (d && d.startsWith(viewMonth)) {
+            (dayEntries[d] = dayEntries[d] || []).push({ cat: cat.name, color });
+            break;
+          }
+        }
+      }
+    }
+
+    const usedCats = {};
+    for (const entries of Object.values(dayEntries)) {
+      for (const e of entries) usedCats[e.cat] = e.color;
+    }
+
+    let html = `<div id="mini-cal-container" style="margin:8px 16px 4px"><div class="grouped-card" style="margin:0"><div class="work-calendar">`;
+    html += `<div class="work-cal-header">
+      <span class="work-cal-title">${MONTHS[month - 1]} <span style="font-weight:400;color:var(--text-secondary)">${year}</span></span>
+      <div class="work-cal-arrows">
+        <button class="work-cal-nav" onclick="event.stopPropagation();Today.miniCalNav(-1)">\u2039</button>
+        <button class="work-cal-nav" onclick="event.stopPropagation();Today.miniCalNav(1)">\u203A</button>
+      </div>
+    </div>`;
+
+    html += '<div class="work-cal-grid mini-cal-grid">';
+    const DOW = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    for (const d of DOW) html += `<div class="work-cal-dow">${d}</div>`;
+
+    for (let i = startDow - 1; i >= 0; i--) {
+      html += `<div class="work-cal-day prev-month"><span class="work-cal-num">${prevMonthDays - i}</span></div>`;
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      const entries = dayEntries[dateStr] || [];
+      const isToday = dateStr === today;
+      const dots = entries.slice(0, 3);
+
+      html += `<div class="work-cal-day${isToday ? " today" : ""}${entries.length ? " has-entry" : ""}">`;
+      html += `<span class="work-cal-num">${d}</span>`;
+      if (dots.length) {
+        html += `<div class="mini-cal-dots">`;
+        for (const e of dots) html += `<div class="mini-cal-dot" style="background:${e.color}"></div>`;
+        html += `</div>`;
+      }
+      html += `</div>`;
+    }
+
+    const totalCells = startDow + daysInMonth;
+    const remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+    for (let i = 1; i <= remaining; i++) {
+      html += `<div class="work-cal-day next-month"><span class="work-cal-num">${i}</span></div>`;
+    }
+
+    html += '</div>';
+
+    if (Object.keys(usedCats).length) {
+      html += '<div class="work-cal-legend">';
+      for (const [name, color] of Object.entries(usedCats)) {
+        html += `<div class="work-cal-legend-item"><div class="work-cal-legend-dot" style="background:${color}"></div><span>${name}</span></div>`;
+      }
+      html += '</div>';
+    }
+
+    html += '</div></div></div>';
+    return html;
+  }
+
+  function miniCalNav(delta) {
+    const currentMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+    const vm = _miniCalMonth || currentMonth;
+    const [y, m] = vm.split("-").map(Number);
+    const nd = new Date(y, m - 1 + delta, 1);
+    _miniCalMonth = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, "0")}`;
+
+    const container = document.getElementById("mini-cal-container");
+    if (container) {
+      const categories = State.get("categories");
+      const allItems = State.get("items");
+      const today = State.today();
+      const wrapper = document.createElement("div");
+      wrapper.innerHTML = _renderMiniCal(categories, allItems, today);
+      container.replaceWith(wrapper.firstElementChild);
+    }
+  }
+
+  return { render, miniCalNav };
 })();

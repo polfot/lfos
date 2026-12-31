@@ -13,6 +13,17 @@ const Widgets = (() => {
   };
 
   const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const MONTHS_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  const WORK_COLORS = {
+    "Leave": "#007AFF",
+    "Telework": "#34C759",
+    "Telework from Abroad": "#5856D6",
+    "Sick Leave (Doctor)": "#FF9500",
+    "Sick Leave (No Doctor)": "#FF3B30",
+  };
+
+  let _workViewMonth = null;
 
   function renderWidget(category, items) {
     const cat = category;
@@ -51,6 +62,7 @@ const Widgets = (() => {
       case "Subscriptions": return _renderSubscriptions(cat, items);
       case "Travel": return _renderTravel(cat, items);
       case "Stadiums": return _renderTravel(cat, items);
+      case "Work Leave": return _renderWork(cat, items);
       default: return _renderGeneric(cat, items);
     }
   }
@@ -393,6 +405,156 @@ const Widgets = (() => {
       cardsEl.style.display = "block";
       mapEl.style.display = "none";
     }
+  }
+
+  // ---- Work (calendar view) ----
+  function _renderWork(cat, items) {
+    const today = State.today();
+    const viewMonth = _workViewMonth || today.slice(0, 7);
+    const [year, month] = viewMonth.split("-").map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const prevMonthDays = new Date(year, month - 1, 0).getDate();
+
+    let startDow = new Date(year, month - 1, 1).getDay() - 1;
+    if (startDow < 0) startDow = 6;
+
+    const dayTypes = {};
+    for (const item of items) {
+      const d = item.data.date;
+      if (d && d.startsWith(viewMonth)) dayTypes[d] = item.data.type;
+    }
+
+    let html = `<div class="grouped-card" style="margin:0 0 8px"><div class="work-calendar">`;
+
+    html += `
+      <div class="work-cal-header">
+        <span class="work-cal-title">${MONTHS_FULL[month - 1]} <span style="font-weight:400;color:var(--text-secondary)">${year}</span></span>
+        <div class="work-cal-arrows">
+          <button class="work-cal-nav" onclick="event.stopPropagation();Widgets._workNav('${cat.id}',-1)">\u2039</button>
+          <button class="work-cal-nav" onclick="event.stopPropagation();Widgets._workNav('${cat.id}',1)">\u203A</button>
+        </div>
+      </div>
+    `;
+
+    html += '<div class="work-cal-grid">';
+    const DOW = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    for (const d of DOW) html += `<div class="work-cal-dow">${d}</div>`;
+
+    for (let i = startDow - 1; i >= 0; i--) {
+      html += `<div class="work-cal-day prev-month"><span class="work-cal-num">${prevMonthDays - i}</span></div>`;
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      const type = dayTypes[dateStr];
+      const color = type ? WORK_COLORS[type] || "#98989e" : null;
+      const isToday = dateStr === today;
+      const numStyle = color ? ` style="background:${color};color:#fff"` : "";
+
+      html += `<div class="work-cal-day${isToday ? " today" : ""}${color ? " has-entry" : ""}" onclick="event.stopPropagation();Widgets._workDayClick('${cat.id}','${dateStr}')"><span class="work-cal-num"${numStyle}>${d}</span></div>`;
+    }
+
+    const totalCells = startDow + daysInMonth;
+    const remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+    for (let i = 1; i <= remaining; i++) {
+      html += `<div class="work-cal-day next-month"><span class="work-cal-num">${i}</span></div>`;
+    }
+
+    html += '</div>';
+
+    html += '<div class="work-cal-legend">';
+    for (const [type, color] of Object.entries(WORK_COLORS)) {
+      html += `<div class="work-cal-legend-item"><div class="work-cal-legend-dot" style="background:${color}"></div><span>${type}</span></div>`;
+    }
+    html += '</div></div></div>';
+
+
+    const yearItems = items.filter(i => (i.data.date || "").startsWith(String(year)));
+    html += `<div class="grouped-card" style="margin:0 0 2px"><div class="work-cal-summary"><div class="work-cal-summary-title">${year} Total</div>`;
+    for (const [type, color] of Object.entries(WORK_COLORS)) {
+      const typeItems = yearItems.filter(i => i.data.type === type).sort((a, b) => (a.data.date || "").localeCompare(b.data.date || ""));
+      html += `<div class="work-summary-group">`;
+      if (typeItems.length) {
+        html += `<div class="work-cal-summary-row" onclick="event.stopPropagation();Widgets._toggleSummary(this)"><span><span class="work-cal-legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${type}</span><span style="font-weight:600"><span class="work-summary-chevron">\u203A</span>${typeItems.length} day${typeItems.length !== 1 ? "s" : ""}</span></div>`;
+        html += `<div class="work-summary-detail" style="display:none">`;
+        const byMonth = {};
+        for (const it of typeItems) {
+          const m = parseInt(it.data.date.slice(5, 7), 10);
+          (byMonth[m] = byMonth[m] || []).push(it);
+        }
+        for (const [mNum, mItems] of Object.entries(byMonth)) {
+          html += `<div class="work-summary-month">${MONTHS_FULL[parseInt(mNum, 10) - 1]}</div>`;
+          for (const it of mItems) {
+            const dayNum = parseInt(it.data.date.slice(8, 10), 10);
+            const dateObj = new Date(it.data.date + "T12:00:00");
+            const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+            html += `<div class="work-summary-day" onclick="Widgets.editItem('${cat.id}','${it.id}')"><span>${dayNames[dateObj.getDay()]} ${dayNum}</span>${it.data.notes ? `<span class="work-summary-note">${_esc(it.data.notes)}</span>` : ""}</div>`;
+          }
+        }
+        html += `</div>`;
+      } else {
+        html += `<div class="work-cal-summary-row"><span><span class="work-cal-legend-dot" style="background:${color};display:inline-block;vertical-align:middle;margin-right:6px"></span>${type}</span><span style="font-weight:600;color:var(--text-tertiary)">0 days</span></div>`;
+      }
+      html += `</div>`;
+    }
+    html += '</div></div>';
+
+    return html;
+  }
+
+  function _toggleSummary(row) {
+    const group = row.closest(".work-summary-group");
+    const detail = group.querySelector(".work-summary-detail");
+    const chevron = row.querySelector(".work-summary-chevron");
+    const open = detail.style.display !== "none";
+    detail.style.display = open ? "none" : "block";
+    chevron.classList.toggle("open", !open);
+  }
+
+  function _workNav(catId, delta) {
+    const current = _workViewMonth || State.today().slice(0, 7);
+    const [y, m] = current.split("-").map(Number);
+    const nd = new Date(y, m - 1 + delta, 1);
+    _workViewMonth = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, "0")}`;
+
+    const cat = State.getCategory(catId);
+    const items = State.getCategoryItems(catId);
+
+    const widget = document.getElementById(`widget-${catId}`);
+    if (widget) {
+      const body = widget.querySelector(".widget-body");
+      if (body) body.innerHTML = _renderWork(cat, items);
+    }
+
+    const detailView = document.querySelector(".category-detail-view");
+    if (detailView) detailView.innerHTML = _renderCategoryBody(cat, items);
+  }
+
+  function _workDayClick(catId, dateStr) {
+    const items = State.getCategoryItems(catId);
+    const existing = items.find(i => i.data.date === dateStr);
+    if (existing) {
+      editItem(catId, existing.id);
+    } else {
+      _addWorkDay(catId, dateStr);
+    }
+  }
+
+  function _addWorkDay(catId, dateStr) {
+    const cat = State.getCategory(catId);
+    if (!cat) return;
+    const schema = _enrichSchema(cat);
+    const prefilled = { date: dateStr };
+    const formHtml = Modal.buildForm(schema, prefilled);
+    Modal.open({
+      title: `New: ${cat.name}`,
+      body: formHtml,
+      footer: `
+        <div style="flex:1"></div>
+        <button class="btn btn-secondary" onclick="Modal.close()">Cancel</button>
+        <button class="btn btn-primary" onclick="Widgets._saveNewItem('${catId}')">Save</button>
+      `,
+    });
   }
 
   // ---- Generic (card-based or list) ----
@@ -862,6 +1024,7 @@ const Widgets = (() => {
     toggleTaskDone, toggleHabit, adjustCounter,
     showAllExpenses, toggleCollapse, moveWidget,
     hideWidget, showCompleted, _toggleTravelView,
+    _workNav, _workDayClick, _toggleSummary,
     initDragDrop, _saveNewItem, _saveEditItem,
   };
 })();

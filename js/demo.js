@@ -208,6 +208,32 @@ const Demo = (() => {
       ];
     }
 
+    // Work
+    const workCat = categories.find(c => c.name === "Work Leave");
+    if (workCat) {
+      const ym = today.slice(0, 8);
+      const prevMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 8); })();
+      items[workCat.id] = [
+        _item(workCat.id, { date: ym + "02", type: "Telework", notes: "" }),
+        _item(workCat.id, { date: ym + "05", type: "Leave", notes: "Personal day" }),
+        _item(workCat.id, { date: ym + "08", type: "Telework", notes: "" }),
+        _item(workCat.id, { date: ym + "09", type: "Telework", notes: "" }),
+        _item(workCat.id, { date: ym + "12", type: "Sick Leave (Doctor)", notes: "Flu" }),
+        _item(workCat.id, { date: ym + "13", type: "Sick Leave (Doctor)", notes: "Flu" }),
+        _item(workCat.id, { date: ym + "16", type: "Telework from Abroad", notes: "Working from Lisbon" }),
+        _item(workCat.id, { date: ym + "17", type: "Telework from Abroad", notes: "Working from Lisbon" }),
+        _item(workCat.id, { date: ym + "18", type: "Leave", notes: "Extended Lisbon trip" }),
+        _item(workCat.id, { date: ym + "22", type: "Telework", notes: "" }),
+        _item(workCat.id, { date: ym + "23", type: "Sick Leave (No Doctor)", notes: "Headache" }),
+        _item(workCat.id, { date: ym + "29", type: "Leave", notes: "Holiday" }),
+        _item(workCat.id, { date: ym + "30", type: "Leave", notes: "Holiday" }),
+        _item(workCat.id, { date: prevMonth + "03", type: "Telework", notes: "" }),
+        _item(workCat.id, { date: prevMonth + "10", type: "Leave", notes: "" }),
+        _item(workCat.id, { date: prevMonth + "15", type: "Telework from Abroad", notes: "" }),
+        _item(workCat.id, { date: prevMonth + "20", type: "Sick Leave (No Doctor)", notes: "" }),
+      ];
+    }
+
     State.set("items", items);
     State.set("loading", false);
   }
